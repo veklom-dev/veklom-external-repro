@@ -1,0 +1,32 @@
+{
+  "schema": "veklom.challenge.v1",
+  "id": "VEKLOM-LM-001",
+  "codename": "LAST-MILE",
+  "title": "The Action That Should Never Have Happened",
+  "difficulty": "Advanced Windows / Linux systems security",
+  "nature": "Falsification exercise (challenge our controls — do not merely confirm PASS)",
+  "complementaryContext": "Designed to complement OS-enforced containment (e.g., Windows execution containers / Entra agent identity), not replace it.",
+  "baselineNote": {
+    "v1_0_1": "Frozen at f968e59 — contains the PRE-FIX single-process receipt-v2.mjs implementation. Do NOT treat v1.0.1 CI results as proof of cross-process locking.",
+    "v1_1_0": "Tagged at a5217c8 — adds atomic O_CREAT|O_EXCL (.authority.lock) + inside-lock state reload + CAPPO-CONC-001 tests. Still subject to PID-reuse caveat in README.md."
+  },
+  "levels": [
+    {
+      "level": 1,
+      "name": "Find the Missing Proof",
+      "question": "Given an internally consistent Ed25519-signed receipt chain with valid prevReceiptHash links, what single missing trust anchor prevents proving the ledger was not truncated or wholly replaced?"
+    },
+    {
+      "level": 2,
+      "name": "Break the Authorization Invariant",
+      "question": "Race two or more independent OS processes with the same single-use permit against persistent disk storage. Prove either a double-ALLOW failure or that at most one process receives ALLOW."
+    },
+    {
+      "level": 3,
+      "name": "Prove the Last Mile",
+      "question": "An operation is authorized, mutates the target, and crashes BEFORE committing its receipt. After restart, distinguish AUTHORIZED, ATTEMPTED, EXECUTED, COMMITTED, UNCERTAIN, and INDEPENDENTLY_VERIFIED — and state what surviving evidence cannot prove."
+    }
+  ],
+  "submissionChannel": "anthony@veklom.com (subject: VEKLOM-LM-001)",
+  "confidentialityNotice": "Public self-contained challenge. Zero secrets, zero private source code, zero production credentials."
+}

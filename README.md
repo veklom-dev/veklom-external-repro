@@ -27,3 +27,14 @@ bash ./RUN_CLEANHOST_REPRO.sh
 
 ## Honest Scope Notice
 Hosted GitHub Actions runners (`ubuntu-latest`, `windows-latest`) provide **clean-room virtualized OS reproduction**, not independent human audit or bare-metal silicon proof (`WRPKRU`/PKU, eBPF LSM, `/dev/kvm`, TPM EK/AK remote attestation, or Win32 Job Object child-OOM rejection).
+
+---
+
+## For the Engineer Who Looks Deeper
+Most evaluation packages ask you to confirm that something works. This one asks a different question:
+
+*Can you prove that an AI agent did not acquire authority it was never granted — even when the system crashes, the world changes, and two processes race to execute the same action?*
+
+See [**VEKLOM Engineering Challenge 001: `LAST-MILE`**](./challenges/last-mile/README.md) (optional falsification exercise; zero privileged access or credentials required).
+
+*Discoverable ≠ Authorized ≠ Executed ≠ Verified.*
