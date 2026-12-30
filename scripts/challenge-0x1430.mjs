@@ -44,5 +44,12 @@ console.log(JSON.stringify({
   verdict: "UNLOCKED",
   proofDigest: digest,
   statement: "You traced the Windows confinement pair, NTFS provenance stream, cross-process atomic mutex, and fail-closed halt contract. Zero kernel drivers, zero reboots.",
-  invitation: "Send this proofDigest to anthony@veklom.com (subject: 0x1430). With your written permission, your name joins the VEKLOM Founding Challenge Roll.",
+  nextStage: {
+    id: "0x1431 / VEKLOM-LM-001",
+    codename: "LAST-MILE — The Consequence Boundary",
+    question: "Four Windows primitives can strengthen execution control without a kernel driver. Which security property remains unproven when an authorized operation completes and the process crashes before its evidence is committed?",
+    entry: "challenges/last-mile/README.md",
+    command: "node challenges/last-mile/verify.mjs --run-live",
+  },
+  invitation: "Send this proofDigest (plus your Stage 2 reasoning, if you tackle it) to anthony@veklom.com (subject: 0x1430). With your written permission, your name joins the VEKLOM Founding Challenge Roll.",
 }, null, 2));
