@@ -33,9 +33,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
 const proofsDir = path.join(rootDir, "proofs");
 
-const { createRobotSession, executeRobotTool, sceneSnapshot } = await import(
-  pathToFileURL("C:/Users/veklom/.gemini/antigravity/scratch/kinetic3d-work/kinetic3d/src/engine/robotSim.ts").href
-);
+import {
+  createRobotSession,
+  executeRobotTool,
+  sceneSnapshot,
+} from "../src/robot-sim-portable.mjs";
 
 function makeSimEnv(actions = [{ opcode: "move", args: { x: 300, y: 600, high: false } }]) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "p2-shadow-"));
