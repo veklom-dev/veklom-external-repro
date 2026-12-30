@@ -1,0 +1,114 @@
+{
+  "type": "Microsoft.Insights/dataCollectionRules",
+  "apiVersion": "2023-03-11",
+  "name": "dcr-veklom-receipt-v2",
+  "location": "canadacentral",
+  "properties": {
+    "streamDeclarations": {
+      "Custom-VeklomExecutionReceipts_CL": {
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "Schema",
+            "type": "string"
+          },
+          {
+            "name": "Seq",
+            "type": "int"
+          },
+          {
+            "name": "ExecutionId",
+            "type": "string"
+          },
+          {
+            "name": "Domain",
+            "type": "string"
+          },
+          {
+            "name": "CapabilityId",
+            "type": "string"
+          },
+          {
+            "name": "PermitNonce",
+            "type": "string"
+          },
+          {
+            "name": "AuthorizationDecision",
+            "type": "string"
+          },
+          {
+            "name": "HttpStatus",
+            "type": "int"
+          },
+          {
+            "name": "RuleId",
+            "type": "string"
+          },
+          {
+            "name": "PolicyVersion",
+            "type": "string"
+          },
+          {
+            "name": "ExpectedEpoch",
+            "type": "int"
+          },
+          {
+            "name": "WorldStateEpoch",
+            "type": "int"
+          },
+          {
+            "name": "StateDigest",
+            "type": "string"
+          },
+          {
+            "name": "ActionDigest",
+            "type": "string"
+          },
+          {
+            "name": "PrevReceiptHash",
+            "type": "string"
+          },
+          {
+            "name": "ReceiptHash",
+            "type": "string"
+          },
+          {
+            "name": "SignatureAlg",
+            "type": "string"
+          },
+          {
+            "name": "KeyId",
+            "type": "string"
+          },
+          {
+            "name": "SignatureValue",
+            "type": "string"
+          },
+          {
+            "name": "PhysicalSafetyCertified",
+            "type": "boolean"
+          },
+          {
+            "name": "IndependentAudit",
+            "type": "boolean"
+          }
+        ]
+      }
+    },
+    "dataFlows": [
+      {
+        "streams": [
+          "Custom-VeklomExecutionReceipts_CL"
+        ],
+        "destinations": [
+          "la-veklom-workspace"
+        ],
+        "transformKql": "source",
+        "outputStream": "Custom-VeklomExecutionReceipts_CL"
+      }
+    ]
+  }
+}

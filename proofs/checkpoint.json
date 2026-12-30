@@ -1,0 +1,7 @@
+{
+  "schema": "veklom.ledger_checkpoint.v1",
+  "seq": 5,
+  "chainHead": "e15dc142fbeea638bc22fc8e9368bbafb8d005d169e9651e88abf61caa9aec7c",
+  "keyId": "f684d9136be1e2d1",
+  "updatedAt": "2026-12-29T19:34:34.866Z"
+}

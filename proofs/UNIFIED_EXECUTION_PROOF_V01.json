@@ -1,0 +1,64 @@
+{
+  "schema": "veklom.unified_execution_proof.v0.1",
+  "vuepVersion": "VUEP-001",
+  "timestamp": "2026-12-29T19:34:34.888Z",
+  "principle": "Compile once. Verify continuously. Replay deterministically while authorization, environmental assumptions, and safety constraints remain valid.",
+  "scenarios": {
+    "A_browser_policy": {
+      "seq": 1,
+      "decision": "ALLOW",
+      "status": "POLICY_EVALUATED",
+      "httpStatus": 200
+    },
+    "B_kinetic3d_sim": {
+      "seq": 2,
+      "decision": "ALLOW",
+      "status": "EXECUTED",
+      "httpStatus": 200,
+      "stepsUsed": 1
+    },
+    "C1_stale_epoch_denied": {
+      "seq": 3,
+      "decision": "DENY_STALE_EPOCH",
+      "httpStatus": 423
+    },
+    "C2_duplicate_nonce_denied": {
+      "seq": 4,
+      "decision": "DENY_NONCE_REPLAY",
+      "httpStatus": 423
+    },
+    "C3_estop_override_denied": {
+      "seq": 5,
+      "decision": "DENY_ESTOP",
+      "httpStatus": 423
+    }
+  },
+  "verification": {
+    "ok": true,
+    "schema": "veklom.receipt.v2",
+    "count": 5,
+    "domains": [
+      "browser",
+      "kinetic3d_sim"
+    ],
+    "chainHead": "e15dc142fbeea638bc22fc8e9368bbafb8d005d169e9651e88abf61caa9aec7c",
+    "keyId": "f684d9136be1e2d1",
+    "errors": []
+  },
+  "checkpoint": {
+    "schema": "veklom.ledger_checkpoint.v1",
+    "seq": 5,
+    "chainHead": "e15dc142fbeea638bc22fc8e9368bbafb8d005d169e9651e88abf61caa9aec7c",
+    "keyId": "f684d9136be1e2d1",
+    "updatedAt": "2026-12-29T19:34:34.866Z"
+  },
+  "llmCallsDuringReplay": 0,
+  "ledgerSha256": "63f495ebc36a5b7183a3583068351c0882a1afbc3912e29ccde630e6992319cc",
+  "engineeringBoundary": {
+    "softwareCrossDomainVerified": true,
+    "liveBrowserClickVerified": false,
+    "physicalRoboticsActuationEnabled": false,
+    "physicalSafetyCertified": false,
+    "independentAudit": false
+  }
+}

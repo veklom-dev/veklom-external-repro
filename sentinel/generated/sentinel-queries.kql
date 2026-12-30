@@ -1,0 +1,18 @@
+// VEKLOM CapabilityOS — Microsoft Sentinel KQL Detection Pack
+// Schema: VeklomExecutionReceipts_CL (veklom.receipt.v2)
+
+// 1. Summary: ALLOW vs DENY (HTTP 423) by domain and rule
+VeklomExecutionReceipts_CL
+| summarize Count = count() by Domain, AuthorizationDecision, HttpStatus, RuleId
+| order by Count desc
+
+// 2. TOCTOU / Stale-Epoch / Nonce Replay attempts
+VeklomExecutionReceipts_CL
+| where AuthorizationDecision in ('DENY_STALE_EPOCH', 'DENY_NONCE_REPLAY', 'DENY_PRE_DISPATCH_REBIND')
+| project TimeGenerated, Seq, Domain, ExecutionId, ExpectedEpoch, WorldStateEpoch, RuleId, ReceiptHash
+| order by TimeGenerated desc
+
+// 3. Emergency-Stop (HTTP 423) overrides
+VeklomExecutionReceipts_CL
+| where AuthorizationDecision == 'DENY_ESTOP'
+| project TimeGenerated, Seq, Domain, CapabilityId, RuleId, KeyId, ReceiptHash

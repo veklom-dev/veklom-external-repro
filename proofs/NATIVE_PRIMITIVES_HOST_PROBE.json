@@ -1,0 +1,163 @@
+{
+  "schema": "veklom.native-host-probe.v1",
+  "capturedAt": "2026-12-29T23:30:48.244Z",
+  "platform": "win32",
+  "arch": "x64",
+  "nodeVersion": "v22.23.5",
+  "windows": {
+    "os": {
+      "Caption": "Microsoft Windows 11 Pro",
+      "Version": "10.0.26300",
+      "BuildNumber": "26300",
+      "TotalVisibleMemorySize": 16499092,
+      "FreePhysicalMemory": 1004408
+    },
+    "deviceGuard": {
+      "VirtualizationBasedSecurityStatus": 2,
+      "SecurityServicesConfigured": [
+        2,
+        5
+      ],
+      "SecurityServicesRunning": [
+        2,
+        5
+      ],
+      "CodeIntegrityPolicyEnforcementStatus": 2,
+      "UsermodeCodeIntegrityPolicyEnforcementStatus": 2
+    },
+    "usnJournalC": [
+      "Usn Journal ID   : 0x01dd7ac149b3c67d",
+      "First Usn        : 0x000000019d800000",
+      "Next Usn         : 0x000000019fd88bf8",
+      "Lowest Valid Usn : 0x0000000000000000",
+      "Max Usn          : 0x00000fffffff0000",
+      "Maximum Size     : 0x0000000002000000 (32.0 MB)",
+      "Allocation Delta : 0x0000000000800000 ( 8.0 MB)",
+      "Minimum record version supported : 2",
+      "Maximum record version supported : 4",
+      "Write range tracking: Disabled"
+    ],
+    "processMitigationsFlat": {
+      "BlockDynamicCode": 0,
+      "UserShadowStack": 0,
+      "DisableWin32kSystemCalls": 0,
+      "DisallowChildProcessCreation": 0,
+      "MicrosoftSignedOnly": 0,
+      "BlockRemoteImageLoads": 0,
+      "PreferSystem32": 0,
+      "StrictHandle": 0
+    }
+  },
+  "dormantActivationPlan": {
+    "activeCount": 0,
+    "dormantCount": 8,
+    "active": [],
+    "recommended": [
+      {
+        "key": "BlockDynamicCode",
+        "flag": "PROCESS_CREATION_MITIGATION_POLICY_PROHIBIT_DYNAMIC_CODE_ALWAYS_ON",
+        "label": "ACG (Arbitrary Code Guard)",
+        "value": 0,
+        "action": "OPT_IN_VIA_SET_PROCESS_MITIGATION_POLICY"
+      },
+      {
+        "key": "UserShadowStack",
+        "flag": "PROCESS_CREATION_MITIGATION_POLICY_CET_USER_SHADOW_STACKS_ALWAYS_ON",
+        "label": "CET User Shadow Stack",
+        "value": 0,
+        "action": "OPT_IN_VIA_SET_PROCESS_MITIGATION_POLICY"
+      },
+      {
+        "key": "DisableWin32kSystemCalls",
+        "flag": "PROCESS_CREATION_MITIGATION_POLICY_WIN32K_SYSTEM_CALL_DISABLE_ALWAYS_ON",
+        "label": "Win32k Syscall Lockdown",
+        "value": 0,
+        "action": "OPT_IN_VIA_SET_PROCESS_MITIGATION_POLICY"
+      },
+      {
+        "key": "DisallowChildProcessCreation",
+        "flag": "PROCESS_CREATION_MITIGATION_POLICY_CHILD_PROCESS_DISALLOW_ALWAYS_ON",
+        "label": "Child Process Spawn Ban",
+        "value": 0,
+        "action": "OPT_IN_VIA_SET_PROCESS_MITIGATION_POLICY"
+      },
+      {
+        "key": "MicrosoftSignedOnly",
+        "flag": "PROCESS_CREATION_MITIGATION_POLICY_SIGNATURE_RESTRICTIONS_MICROSOFT_SIGNED_ONLY",
+        "label": "CIG (Code Integrity Guard)",
+        "value": 0,
+        "action": "OPT_IN_VIA_SET_PROCESS_MITIGATION_POLICY"
+      },
+      {
+        "key": "BlockRemoteImageLoads",
+        "flag": "PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_NO_REMOTE_ALWAYS_ON",
+        "label": "Block Remote Image Loads",
+        "value": 0,
+        "action": "OPT_IN_VIA_SET_PROCESS_MITIGATION_POLICY"
+      },
+      {
+        "key": "PreferSystem32",
+        "flag": "PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_PREFER_SYSTEM32_ALWAYS_ON",
+        "label": "Prefer System32 Image Load",
+        "value": 0,
+        "action": "OPT_IN_VIA_SET_PROCESS_MITIGATION_POLICY"
+      },
+      {
+        "key": "StrictHandle",
+        "flag": "PROCESS_CREATION_MITIGATION_POLICY_STRICT_HANDLE_CHECKS_ALWAYS_ON",
+        "label": "Strict Handle Check",
+        "value": 0,
+        "action": "OPT_IN_VIA_SET_PROCESS_MITIGATION_POLICY"
+      }
+    ],
+    "rebootRequired": false,
+    "kernelDriverRequired": false
+  },
+  "matrixSummary": {
+    "schema": "veklom.acquisition.primitive-matrix.v1",
+    "windowsCount": 13,
+    "linuxCount": 7,
+    "totalPrimitives": 20,
+    "byStatus": {
+      "LIVE_HOST_PROBED": 3,
+      "LOCAL_VERIFIED": 3,
+      "CI_RUNTIME_VERIFIED": 2,
+      "DORMANT_READY": 6,
+      "EXTERNAL_GATE": 6
+    },
+    "externalGates": [
+      {
+        "id": "WIN-TPM-TBS-CNG",
+        "name": "TPM 2.0 (TBS + TCG WBCL + NCrypt PCP)",
+        "gap": "Full EK/AK remote attestation chain requires enterprise CA / Azure Attestation."
+      },
+      {
+        "id": "WIN-SENTINEL-DCR",
+        "name": "Microsoft Sentinel DCR + KQL Ingestion Bundle",
+        "gap": "Live Azure Sentinel workspace tenant ingestion NOT_DEMONSTRATED."
+      },
+      {
+        "id": "WIN-AUTHENTICODE",
+        "name": "Authenticode / Azure Trusted Signing",
+        "gap": "Requires Azure Trusted Signing account / EV cert (CREDENTIALS_REQUIRED)."
+      },
+      {
+        "id": "LNX-PKU-WRPKRU",
+        "name": "Intel PKU / WRPKRU User-Space Memory Protection Keys",
+        "gap": "Requires bare-metal Linux live USB on i5-1135G7 or cloud PKU VM (c6i/c7i/c3/Dsv5)."
+      },
+      {
+        "id": "LNX-EBPF-LSM",
+        "name": "eBPF LSM / cgroup-bpf Pre-Execution Enforcement",
+        "gap": "Requires bare-metal Linux 6.x host with BPF LSM enabled."
+      },
+      {
+        "id": "LNX-FIRECRACKER-KVM",
+        "name": "Firecracker MicroVM (/dev/kvm) Hardware Isolation",
+        "gap": "Requires bare-metal Linux or KVM-enabled cloud VM."
+      }
+    ],
+    "procurementReady": false,
+    "classification": "LOCAL_AND_CI_VERIFIED_WITH_EXPLICIT_EXTERNAL_GATES"
+  }
+}
