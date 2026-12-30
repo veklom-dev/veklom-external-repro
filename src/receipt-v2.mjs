@@ -306,6 +306,7 @@ export class PersistentAuthorityStore {
     this.initMarkerPath = path.join(this.stateDir, ".initialized");
     this.ledgerPath = path.join(this.stateDir, "receipts.jsonl");
     this.checkpointPath = path.join(this.stateDir, "checkpoint.json");
+    this.lockPath = path.join(this.stateDir, ".authority.lock");
 
     this.privateKeyPem = privateKeyPem;
     this.publicKeyPem = publicKeyPem;
@@ -398,30 +399,95 @@ export class PersistentAuthorityStore {
     return checkpoint;
   }
 
+  /**
+   * Cross-process atomic critical section via exclusive lockfile (O_CREAT | O_EXCL).
+   * Reloads authoritative state from disk INSIDE the lock so competing processes
+   * never observe stale usedNonces, committedExecutionIds, seq, prevHash, epoch, or eStopHalted.
+   */
+  _withExclusiveLock(fn, timeoutMs = 15_000) {
+    const deadline = Date.now() + timeoutMs;
+    const sleepBuf = new Int32Array(new SharedArrayBuffer(4));
+    let fd = null;
+    while (fd === null) {
+      try {
+        fd = fs.openSync(this.lockPath, "wx");
+        fs.writeSync(fd, `${process.pid}:${Date.now()}\n`);
+      } catch (err) {
+        if (err && (err.code === "EEXIST" || err.code === "EPERM" || err.code === "EBUSY" || err.code === "EACCES")) {
+          // Recover only genuinely orphaned lockfiles whose recorded PID is dead
+          if (err.code === "EEXIST") {
+            try {
+              const raw = fs.readFileSync(this.lockPath, "utf8").trim();
+              const [pidStr, tsStr] = raw.split(":");
+              const ownerPid = Number(pidStr);
+              const lockAgeMs = Date.now() - Number(tsStr || 0);
+              if (Number.isInteger(ownerPid) && ownerPid > 0 && ownerPid !== process.pid && lockAgeMs > 500) {
+                let alive = true;
+                try {
+                  process.kill(ownerPid, 0);
+                } catch (killErr) {
+                  if (killErr && killErr.code === "ESRCH") alive = false;
+                }
+                if (!alive) {
+                  fs.unlinkSync(this.lockPath);
+                  continue;
+                }
+              }
+            } catch {
+              // Lock was released or is being created; retry cleanly
+            }
+          }
+          if (Date.now() >= deadline) {
+            const lockErr = new Error("AUTHORITY_LOCK_TIMEOUT");
+            lockErr.code = "FAIL_CLOSED";
+            throw lockErr;
+          }
+          Atomics.wait(sleepBuf, 0, 0, 5 + (process.pid % 7));
+        } else {
+          throw err;
+        }
+      }
+    }
+    try {
+      this._loadStateFailClosed();
+      return fn();
+    } finally {
+      try { fs.closeSync(fd); } catch {}
+      try { fs.unlinkSync(this.lockPath); } catch {}
+    }
+  }
+
   getCheckpoint() {
     return parseJsonStrict(fs.readFileSync(this.checkpointPath, "utf8"));
   }
 
   getUnresolvedIntents() {
+    this._loadStateFailClosed();
     return Object.values(this.state.pendingIntents);
   }
 
   advanceEpoch() {
-    this.state.worldStateEpoch += 1;
-    this._persistState();
-    return this.state.worldStateEpoch;
+    return this._withExclusiveLock(() => {
+      this.state.worldStateEpoch += 1;
+      this._persistState();
+      return this.state.worldStateEpoch;
+    });
   }
 
   setEStop(active) {
-    this.state.eStopHalted = Boolean(active);
-    this._persistState();
+    return this._withExclusiveLock(() => {
+      this.state.eStopHalted = Boolean(active);
+      this._persistState();
+    });
   }
 
   revokeCapability(capabilityId) {
-    if (!this.state.revokedCapabilities.includes(capabilityId)) {
-      this.state.revokedCapabilities.push(capabilityId);
-      this._persistState();
-    }
+    return this._withExclusiveLock(() => {
+      if (!this.state.revokedCapabilities.includes(capabilityId)) {
+        this.state.revokedCapabilities.push(capabilityId);
+        this._persistState();
+      }
+    });
   }
 
   /**
@@ -441,78 +507,82 @@ export class PersistentAuthorityStore {
     stateSnapshot = {},
     actionPayload = {},
   }) {
-    const deny = (decision, httpStatus, ruleId) => ({
-      allowed: false,
-      decision,
-      httpStatus,
-      ruleId,
-      intentPersisted: false,
+    return this._withExclusiveLock(() => {
+      const deny = (decision, httpStatus, ruleId) => ({
+        allowed: false,
+        decision,
+        httpStatus,
+        ruleId,
+        intentPersisted: false,
+      });
+
+      if (this.state.eStopHalted) return deny("DENY_ESTOP", 423, "R-CAPPO-ESTOP-423");
+      if (!authEvidencePresent) return deny("DENY", 423, "R-CAPPO-MISSING-AUTH");
+      if (authEvidenceContradictory) return deny("DENY", 423, "R-CAPPO-CONTRADICTORY-AUTH");
+      if (!this.allowedDomains.has(domain)) return deny("DENY_INVALID_SCOPE", 403, "R-CAPPO-INVALID-DOMAIN");
+      if (this.state.revokedCapabilities.includes(capabilityId)) {
+        return deny("DENY_REVOKED", 423, "R-CAPPO-CAPABILITY-REVOKED");
+      }
+      if (typeof expectedEpoch !== "number" || expectedEpoch !== this.state.worldStateEpoch) {
+        return deny("DENY_STALE_EPOCH", 423, "R-CAPPO-STALE-EPOCH");
+      }
+      if (!permitNonce || typeof permitNonce !== "string") {
+        return deny("DENY_MISSING_NONCE", 423, "R-CAPPO-NO-NONCE");
+      }
+      if (this.state.usedNonces.includes(permitNonce)) {
+        return deny("DENY_NONCE_REPLAY", 423, "R-CAPPO-NONCE-REPLAY");
+      }
+      if (!executionId || typeof executionId !== "string") {
+        return deny("DENY_INVALID_SCOPE", 400, "R-CAPPO-NO-EXEC-ID");
+      }
+      if (
+        this.state.committedExecutionIds.includes(executionId) ||
+        executionId in this.state.pendingIntents
+      ) {
+        return deny("DENY_REPLAY", 423, "R-CAPPO-EXEC-ID-REPLAY");
+      }
+      if (!policyAllowed) return deny("DENY_POLICY", 423, policyRule);
+
+      // Durable commit of nonce + pending intent BEFORE returning ALLOW
+      this.state.usedNonces.push(permitNonce);
+      this.state.pendingIntents[executionId] = {
+        executionId,
+        domain,
+        capabilityId,
+        permitNonce,
+        expectedEpoch,
+        worldStateEpoch: this.state.worldStateEpoch,
+        stateDigest: digestObject(stateSnapshot),
+        actionDigest: digestObject(actionPayload),
+        ruleId: policyRule,
+        status: "INTENT_DURABLE",
+        createdAt: new Date().toISOString(),
+      };
+      this._persistState();
+
+      return {
+        allowed: true,
+        decision: "ALLOW",
+        httpStatus: 200,
+        ruleId: policyRule,
+        intentPersisted: true,
+      };
     });
-
-    if (this.state.eStopHalted) return deny("DENY_ESTOP", 423, "R-CAPPO-ESTOP-423");
-    if (!authEvidencePresent) return deny("DENY", 423, "R-CAPPO-MISSING-AUTH");
-    if (authEvidenceContradictory) return deny("DENY", 423, "R-CAPPO-CONTRADICTORY-AUTH");
-    if (!this.allowedDomains.has(domain)) return deny("DENY_INVALID_SCOPE", 403, "R-CAPPO-INVALID-DOMAIN");
-    if (this.state.revokedCapabilities.includes(capabilityId)) {
-      return deny("DENY_REVOKED", 423, "R-CAPPO-CAPABILITY-REVOKED");
-    }
-    if (typeof expectedEpoch !== "number" || expectedEpoch !== this.state.worldStateEpoch) {
-      return deny("DENY_STALE_EPOCH", 423, "R-CAPPO-STALE-EPOCH");
-    }
-    if (!permitNonce || typeof permitNonce !== "string") {
-      return deny("DENY_MISSING_NONCE", 423, "R-CAPPO-NO-NONCE");
-    }
-    if (this.state.usedNonces.includes(permitNonce)) {
-      return deny("DENY_NONCE_REPLAY", 423, "R-CAPPO-NONCE-REPLAY");
-    }
-    if (!executionId || typeof executionId !== "string") {
-      return deny("DENY_INVALID_SCOPE", 400, "R-CAPPO-NO-EXEC-ID");
-    }
-    if (
-      this.state.committedExecutionIds.includes(executionId) ||
-      executionId in this.state.pendingIntents
-    ) {
-      return deny("DENY_REPLAY", 423, "R-CAPPO-EXEC-ID-REPLAY");
-    }
-    if (!policyAllowed) return deny("DENY_POLICY", 423, policyRule);
-
-    // Durable commit of nonce + pending intent BEFORE returning ALLOW
-    this.state.usedNonces.push(permitNonce);
-    this.state.pendingIntents[executionId] = {
-      executionId,
-      domain,
-      capabilityId,
-      permitNonce,
-      expectedEpoch,
-      worldStateEpoch: this.state.worldStateEpoch,
-      stateDigest: digestObject(stateSnapshot),
-      actionDigest: digestObject(actionPayload),
-      ruleId: policyRule,
-      status: "INTENT_DURABLE",
-      createdAt: new Date().toISOString(),
-    };
-    this._persistState();
-
-    return {
-      allowed: true,
-      decision: "ALLOW",
-      httpStatus: 200,
-      ruleId: policyRule,
-      intentPersisted: true,
-    };
   }
 
   /**
    * Mark an existing durable intent as RECOVERY_UNCERTAIN (never auto-success, never auto-retry).
    */
   markIntentUncertain(executionId, reason = "CRASH_BEFORE_COMMIT") {
-    const intent = this.state.pendingIntents[executionId];
-    if (!intent) throw new Error("EXECUTION_BLOCKED");
-    intent.status = "RECOVERY_UNCERTAIN";
-    intent.reason = reason;
-    intent.updatedAt = new Date().toISOString();
-    this._persistState();
-    return intent;
+    return this._withExclusiveLock(() => {
+      const intent = this.state.pendingIntents[executionId];
+      if (!intent) throw new Error("EXECUTION_BLOCKED");
+      intent.status = "RECOVERY_UNCERTAIN";
+      intent.reason = reason;
+      intent.updatedAt = new Date().toISOString();
+      this._persistState();
+      return intent;
+    });
   }
 
   /**
@@ -535,74 +605,76 @@ export class PersistentAuthorityStore {
     llmCallsDuringReplay = 0,
     physicalSafetyCertified = false,
   }) {
-    if (decision === "ALLOW") {
-      if (!(executionId in this.state.pendingIntents)) {
-        const err = new Error("EXECUTION_BLOCKED");
-        err.code = "EXECUTION_BLOCKED";
-        throw err;
+    return this._withExclusiveLock(() => {
+      if (decision === "ALLOW") {
+        if (!(executionId in this.state.pendingIntents)) {
+          const err = new Error("EXECUTION_BLOCKED");
+          err.code = "EXECUTION_BLOCKED";
+          throw err;
+        }
+        if (domain === "browser" && executionResult?.status === "EXECUTED" && !dispatchEvidence) {
+          const err = new Error("BROWSER_DISPATCH_EVIDENCE_REQUIRED");
+          err.code = "BROWSER_DISPATCH_EVIDENCE_REQUIRED";
+          throw err;
+        }
       }
-      if (domain === "browser" && executionResult?.status === "EXECUTED" && !dispatchEvidence) {
-        const err = new Error("BROWSER_DISPATCH_EVIDENCE_REQUIRED");
-        err.code = "BROWSER_DISPATCH_EVIDENCE_REQUIRED";
-        throw err;
-      }
-    }
 
-    this.state.seq += 1;
-    const body = {
-      schema: RECEIPT_SCHEMA,
-      seq: this.state.seq,
-      timestamp: new Date().toISOString(),
-      executionId,
-      domain,
-      capabilityId,
-      permitNonce,
-      authorizationDecision: decision,
-      httpStatus,
-      ruleId,
-      policyVersion: this.policyVersion,
-      expectedEpoch,
-      worldStateEpoch: this.state.worldStateEpoch,
-      stateDigest: digestObject(stateSnapshot),
-      actionDigest: digestObject(actionPayload),
-      executionResult,
-      llmCallsDuringReplay,
-      prevReceiptHash: this.state.prevHash,
-      keyId: this.keyId,
-      engineeringBoundary: {
-        verificationScope: "SOFTWARE_LOCAL_ONLY",
-        physicalSafetyCertified,
-        independentAudit: false,
-      },
-    };
-    const canonical = canonicalizeJcs(body);
-    const receiptHash = sha256Hex(canonical);
-    const sig = crypto
-      .sign(null, Buffer.from(canonical, "utf8"), this.privateKeyPem)
-      .toString("base64");
-
-    const signed = {
-      ...body,
-      receiptHash,
-      signature: {
-        alg: "Ed25519",
+      this.state.seq += 1;
+      const body = {
+        schema: RECEIPT_SCHEMA,
+        seq: this.state.seq,
+        timestamp: new Date().toISOString(),
+        executionId,
+        domain,
+        capabilityId,
+        permitNonce,
+        authorizationDecision: decision,
+        httpStatus,
+        ruleId,
+        policyVersion: this.policyVersion,
+        expectedEpoch,
+        worldStateEpoch: this.state.worldStateEpoch,
+        stateDigest: digestObject(stateSnapshot),
+        actionDigest: digestObject(actionPayload),
+        executionResult,
+        llmCallsDuringReplay,
+        prevReceiptHash: this.state.prevHash,
         keyId: this.keyId,
-        value: sig,
-      },
-    };
+        engineeringBoundary: {
+          verificationScope: "SOFTWARE_LOCAL_ONLY",
+          physicalSafetyCertified,
+          independentAudit: false,
+        },
+      };
+      const canonical = canonicalizeJcs(body);
+      const receiptHash = sha256Hex(canonical);
+      const sig = crypto
+        .sign(null, Buffer.from(canonical, "utf8"), this.privateKeyPem)
+        .toString("base64");
 
-    // Append receipt with fsync BEFORE clearing pendingIntent
-    fsyncAppendSync(this.ledgerPath, JSON.stringify(signed));
-    this.state.prevHash = receiptHash;
-    if (decision === "ALLOW") {
-      delete this.state.pendingIntents[executionId];
-      if (!this.state.committedExecutionIds.includes(executionId)) {
-        this.state.committedExecutionIds.push(executionId);
+      const signed = {
+        ...body,
+        receiptHash,
+        signature: {
+          alg: "Ed25519",
+          keyId: this.keyId,
+          value: sig,
+        },
+      };
+
+      // Append receipt with fsync BEFORE clearing pendingIntent
+      fsyncAppendSync(this.ledgerPath, JSON.stringify(signed));
+      this.state.prevHash = receiptHash;
+      if (decision === "ALLOW") {
+        delete this.state.pendingIntents[executionId];
+        if (!this.state.committedExecutionIds.includes(executionId)) {
+          this.state.committedExecutionIds.push(executionId);
+        }
       }
-    }
-    this._persistState();
-    this._persistCheckpoint();
-    return signed;
+      this._persistState();
+      this._persistCheckpoint();
+      return signed;
+    });
   }
 }
 

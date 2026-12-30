@@ -57,7 +57,16 @@ $summaryLines = $testOutput | Where-Object { $_ -match "^# (tests|pass|fail|skip
 $report.testsSummary = ($summaryLines -join " | ")
 Write-Host $report.testsSummary
 
-$report.overallPass = ($mismatches.Count -eq 0) -and ($report.verifierWithKeyExit -eq 0) -and ($report.verifierNoKeyExit -eq 1) -and ($report.testsExit -eq 0)
+# 4. v1.1.0 Multi-process concurrency, crash-consistency, bypass & regression proofs
+$null = & node "scripts/prove-aug2026-gaps-closed.mjs"
+$augExit = $LASTEXITCODE
+$null = & node "scripts/prove-crash-and-bypass.mjs"
+$crashExit = $LASTEXITCODE
+$null = & node "scripts/prove-cappo-conc-001.mjs"
+$concExit = $LASTEXITCODE
+Write-Host "Proofs: aug2026_exit=$augExit crash_bypass_exit=$crashExit cappo_conc_001_exit=$concExit"
+
+$report.overallPass = ($mismatches.Count -eq 0) -and ($report.verifierWithKeyExit -eq 0) -and ($report.verifierNoKeyExit -eq 1) -and ($report.testsExit -eq 0) -and ($augExit -eq 0) -and ($crashExit -eq 0) -and ($concExit -eq 0)
 $outPath = Join-Path $root "CLEANHOST_REPRO_REPORT.json"
 $report | ConvertTo-Json -Depth 4 | Set-Content -Path $outPath -Encoding utf8
 Write-Host "REPORT_WRITTEN=$outPath OVERALL_PASS=$($report.overallPass)"

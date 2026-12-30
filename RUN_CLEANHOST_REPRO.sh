@@ -18,4 +18,7 @@ fi
 echo "VERIFY_NO_KEY_EXIT=1"
 
 node --test test/vuep-001.test.mjs test/src-001.test.mjs test/pillars-p2-sentinel-m2w.test.mjs test/rcpt-1429-1430.test.mjs test/native-primitives.test.mjs
+node scripts/prove-aug2026-gaps-closed.mjs
+node scripts/prove-crash-and-bypass.mjs
+node scripts/prove-cappo-conc-001.mjs
 echo "OVERALL_PASS=true"
